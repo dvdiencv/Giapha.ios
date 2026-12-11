@@ -1,0 +1,78 @@
+name: Build BaiViet iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main", "master"]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-build.yml"
+
+jobs:
+  test-and-build-ipa:
+    name: Test BaiVietCore & Build iOS IPA
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Swift unit tests (BaiVietCore)
+        working-directory: ios/BaiVietCore
+        run: swift test
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Configure GoogleService-Info.plist & URL Scheme if present
+        run: |
+          if [ -n "${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_B64 }}" ]; then
+            echo "${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_B64 }}" | base64 --decode > ios/BaiViet/GoogleService-Info.plist
+            echo "Decoded GoogleService-Info.plist from GitHub Secret."
+          fi
+
+          PLIST_FILE="ios/BaiViet/GoogleService-Info.plist"
+          INFO_PLIST="ios/BaiViet/Info.plist"
+          if [ -f "$PLIST_FILE" ]; then
+            REVERSED_ID=$(/usr/libexec/PlistBuddy -c "Print :REVERSED_CLIENT_ID" "$PLIST_FILE" 2>/dev/null || true)
+            if [ -n "$REVERSED_ID" ]; then
+              /usr/libexec/PlistBuddy -c "Set :CFBundleURLTypes:0:CFBundleURLSchemes:0 $REVERSED_ID" "$INFO_PLIST"
+              echo "Updated Info.plist Google Sign-In URL scheme: $REVERSED_ID"
+            fi
+          else
+            echo "::warning::ios/BaiViet/GoogleService-Info.plist not found. Building with offline bot mode enabled; add GoogleService-Info.plist from Firebase Console for Google Sign-In & Firestore cross-play."
+          fi
+
+      - name: Generate Xcode Project with XcodeGen
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Archive unsigned iOS app
+        working-directory: ios
+        run: |
+          xcodebuild archive \
+            -project BaiViet.xcodeproj \
+            -scheme BaiViet \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/BaiViet.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ENABLE_BITCODE=NO
+
+      - name: Package BaiViet-iOS-unsigned.ipa
+        working-directory: ios
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/BaiViet.xcarchive/Products/Applications/BaiViet.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry ../BaiViet-iOS-unsigned.ipa Payload
+          ls -lh ../BaiViet-iOS-unsigned.ipa
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BaiViet-iOS-unsigned-ipa
+          path: ios/build/BaiViet-iOS-unsigned.ipa
+          retention-days: 30

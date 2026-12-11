@@ -1,0 +1,241 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account settings, email PII, daily missions, and event claim state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "email": { "type": "string", "description": "Google account email (private PII)." },
+        "language": { "type": "string", "enum": ["vi", "en"] },
+        "notificationsEnabled": { "type": "boolean" },
+        "lastDailyClaimDate": { "type": "string" },
+        "dailyMissionsDate": { "type": "string" },
+        "dailyGamesPlayed": { "type": "integer" },
+        "dailyWins": { "type": "integer" },
+        "dailyChatsSent": { "type": "integer" },
+        "claimedMissionIds": { "type": "array" },
+        "claimedEventIds": { "type": "array" },
+        "trackedRankIdx": { "type": "integer" },
+        "minorRankUpsEarned": { "type": "integer" },
+        "majorRankUpsEarned": { "type": "integer" },
+        "minorRankUpsClaimed": { "type": "integer" },
+        "majorRankUpsClaimed": { "type": "integer" },
+        "claimedRankMissionIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "language", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public player profile for leaderboards, rooms, and opponent discovery (no PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "frameId": { "type": "string" },
+        "titleId": { "type": "string" },
+        "points": { "type": "integer" },
+        "weeklyPoints": { "type": "integer" },
+        "weekKey": { "type": "string" },
+        "wins": { "type": "integer" },
+        "totalMatches": { "type": "integer" },
+        "winStreak": { "type": "integer" },
+        "achievements": { "type": "array" },
+        "showOnLeaderboard": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "avatarId", "frameId", "titleId", "points", "weeklyPoints", "weekKey", "wins", "totalMatches", "winStreak", "achievements", "showOnLeaderboard", "createdAt", "updatedAt"]
+    },
+    "MatchLog": {
+      "title": "MatchLog",
+      "description": "Detailed match record saved in the player's personal history.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the log owner." },
+        "gameType": { "type": "string", "enum": ["TIEN_LEN_MN", "SAM_LOC", "PHOM", "BA_CAY"] },
+        "mode": { "type": "string", "enum": ["ONLINE", "OFFLINE_BOT"] },
+        "difficulty": { "type": "string", "enum": ["EASY", "MEDIUM", "HARD", "NONE"] },
+        "won": { "type": "boolean" },
+        "pointsDelta": { "type": "integer" },
+        "opponentNames": { "type": "array" },
+        "opponentUids": { "type": "array" },
+        "summaryNote": { "type": "string" },
+        "roundsPlayed": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameType", "mode", "difficulty", "won", "pointsDelta", "opponentNames", "opponentUids", "summaryNote", "roundsPlayed", "durationSeconds", "createdAt"]
+    },
+    "OpponentRecord": {
+      "title": "OpponentRecord",
+      "description": "Per-user recent opponent and friend history record.",
+      "type": "object",
+      "properties": {
+        "opponentUid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "titleId": { "type": "string" },
+        "matchesPlayed": { "type": "integer" },
+        "winsAgainst": { "type": "integer" },
+        "friend": { "type": "boolean" },
+        "lastPlayedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["opponentUid", "displayName", "avatarId", "titleId", "matchesPlayed", "winsAgainst", "friend", "lastPlayedAt", "createdAt"]
+    },
+    "MissionLog": {
+      "title": "MissionLog",
+      "description": "Historical record of completed or claimed daily missions and daily check-ins for a player.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "description": "Calendar day key (YYYY-MM-DD)." },
+        "missionId": { "type": "string", "description": "Mission or daily check-in identifier." },
+        "titleVi": { "type": "string" },
+        "titleEn": { "type": "string" },
+        "rewardPoints": { "type": "integer" },
+        "progress": { "type": "integer" },
+        "target": { "type": "integer" },
+        "claimed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "missionId", "titleVi", "titleEn", "rewardPoints", "progress", "target", "claimed", "createdAt"]
+    },
+    "GameRoom": {
+      "title": "GameRoom",
+      "description": "Online multiplayer card game room with synced seats and turn state.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string" },
+        "creatorUid": { "type": "string" },
+        "roomName": { "type": "string" },
+        "gameType": { "type": "string", "enum": ["TIEN_LEN_MN", "SAM_LOC", "PHOM", "BA_CAY"] },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "maxPlayers": { "type": "integer" },
+        "betPoints": { "type": "integer", "description": "Optional ranking points stake configured at room creation (0-1000)." },
+        "memberUids": { "type": "array" },
+        "seats": { "type": "array" },
+        "gameState": { "type": "object" },
+        "winnerUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostUid", "creatorUid", "roomName", "gameType", "visibility", "status", "maxPlayers", "memberUids", "seats", "createdAt", "updatedAt"]
+    },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "In-game chat message scoped to room members.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderAvatarId": { "type": "string" },
+        "text": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "senderAvatarId", "text", "memberUids", "createdAt"]
+    },
+    "GlobalGameConfig": {
+      "title": "GlobalGameConfig",
+      "description": "Global dynamic missions and rank promotion criteria shared across all players.",
+      "type": "object",
+      "properties": {
+        "minWinRatePercent": { "type": "integer" },
+        "minWinStreak": { "type": "integer" },
+        "rankMinPoints": { "type": "object" },
+        "customMissions": { "type": "array" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["minWinRatePercent", "minWinStreak", "updatedByUid", "updatedAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Mutual friend invitation requiring recipient confirmation before becoming confirmed friends.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "fromName": { "type": "string" },
+        "fromAvatarId": { "type": "string" },
+        "fromTitleId": { "type": "string" },
+        "toUid": { "type": "string" },
+        "toName": { "type": "string" },
+        "toAvatarId": { "type": "string" },
+        "toTitleId": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "fromName", "fromAvatarId", "fromTitleId", "toUid", "toName", "toAvatarId", "toTitleId", "participantUids", "status", "createdAt", "updatedAt"]
+    },
+    "RoomInvite": {
+      "title": "RoomInvite",
+      "description": "Online game table invitation requiring recipient confirmation to join the room.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "roomName": { "type": "string" },
+        "gameType": { "type": "string", "enum": ["TIEN_LEN_MN", "SAM_LOC", "PHOM", "BA_CAY"] },
+        "betPoints": { "type": "integer" },
+        "fromUid": { "type": "string" },
+        "fromName": { "type": "string" },
+        "fromAvatarId": { "type": "string" },
+        "toUid": { "type": "string" },
+        "toName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "roomName", "gameType", "betPoints", "fromUid", "fromName", "fromAvatarId", "toUid", "toName", "participantUids", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account data and daily/event reward tracking."
+    },
+    "/users/{userId}/match_logs/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchLog" },
+      "description": "Detailed match history owned by the user."
+    },
+    "/users/{userId}/opponents/{opponentId}": {
+      "schema": { "$ref": "#/entities/OpponentRecord" },
+      "description": "Recent opponents and friends history owned by the user."
+    },
+    "/users/{userId}/mission_logs/{logId}": {
+      "schema": { "$ref": "#/entities/MissionLog" },
+      "description": "Daily mission completion and claim history owned by the user."
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public player profile for leaderboards and multiplayer rooms."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/GameRoom" },
+      "description": "Online multiplayer Vietnamese card game rooms."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RoomMessage" },
+      "description": "Live in-game chat messages for room participants."
+    },
+    "/game_config/{configId}": {
+      "schema": { "$ref": "#/entities/GlobalGameConfig" },
+      "description": "Global game missions and rank rules document ('global')."
+    },
+    "/friend_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Friend invitations and confirmed mutual friendships."
+    },
+    "/room_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/RoomInvite" },
+      "description": "Room table invitations sent to friends or players."
+    }
+  }
+}

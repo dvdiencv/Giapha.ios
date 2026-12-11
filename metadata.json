@@ -1,0 +1,6 @@
+{
+  "name": "Bài Việt",
+  "description": "Ứng dụng chơi bài Việt Nam (Tiến Lên Miền Nam, Phỏm, Sâm Lốc, Ba Cây) hỗ trợ chơi trực tuyến, chơi ngoại tuyến với máy, bảng xếp hạng, chat, nhiệm vụ và đồng bộ đám mây.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
