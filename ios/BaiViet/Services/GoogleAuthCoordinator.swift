@@ -18,12 +18,19 @@ public final class GoogleAuthCoordinator {
         guard let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
               let dict = NSDictionary(contentsOfFile: path) as? [String: Any],
               let clientId = dict["CLIENT_ID"] as? String,
-              let apiKey = dict["API_KEY"] as? String else {
+              let apiKey = dict["API_KEY"] as? String,
+              let googleAppId = dict["GOOGLE_APP_ID"] as? String else {
             return false
         }
-        return !clientId.contains("REPLACE_WITH") &&
-            !apiKey.contains("REPLACE_WITH") &&
-            !clientId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let c = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
+        let k = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let g = googleAppId.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !c.isEmpty &&
+            !k.isEmpty &&
+            !g.isEmpty &&
+            !c.contains("REPLACE_WITH") &&
+            !k.contains("REPLACE_WITH") &&
+            !g.contains("REPLACE_WITH")
     }
 
     public func configureFirebaseIfAvailable() {
@@ -32,13 +39,32 @@ public final class GoogleAuthCoordinator {
     }
 
     public func signInWithGoogle() async throws -> AuthDataResult {
-        guard isFirebaseConfigured, let clientID = FirebaseApp.app()?.options.clientID else {
+        configureFirebaseIfAvailable()
+        guard isFirebaseConfigured,
+              let rawClientId = FirebaseApp.app()?.options.clientID,
+              !rawClientId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw NSError(
                 domain: "BaiVietAuth",
                 code: -1,
-                userInfo: [NSLocalizedDescriptionKey: "GoogleService-Info.plist chưa được cấu hình cho bản build iOS."]
+                userInfo: [NSLocalizedDescriptionKey: "GoogleService-Info.plist chưa có CLIENT_ID hợp lệ cho bản build iOS."]
             )
         }
+        let clientID = rawClientId.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // Guard against GIDSignIn throwing an uncatchable Objective-C NSInvalidArgumentException
+        // if CFBundleURLTypes is missing the reversed client ID URL scheme.
+        let expectedScheme = Self.reversedClientID(for: clientID)
+        let registeredSchemes = Self.registeredURLSchemes()
+        guard registeredSchemes.contains(expectedScheme.lowercased()) else {
+            throw NSError(
+                domain: "BaiVietAuth",
+                code: -4,
+                userInfo: [
+                    NSLocalizedDescriptionKey: "Info.plist thiếu URL Scheme \(expectedScheme). Hãy chạy lại workflow Build BaiViet iOS IPA sau khi cập nhật GoogleService-Info.plist có REVERSED_CLIENT_ID."
+                ]
+            )
+        }
+
         let config = GIDConfiguration(clientID: clientID)
         GIDSignIn.sharedInstance.configuration = config
 
@@ -50,15 +76,32 @@ public final class GoogleAuthCoordinator {
             )
         }
 
-        let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presentingVC)
-        guard let idToken = result.user.idToken?.tokenString else {
+        let signInResult: GIDSignInResult = try await withCheckedThrowingContinuation { continuation in
+            GIDSignIn.sharedInstance.signIn(withPresenting: presentingVC) { result, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if let result {
+                    continuation.resume(returning: result)
+                } else {
+                    continuation.resume(
+                        throwing: NSError(
+                            domain: "BaiVietAuth",
+                            code: -5,
+                            userInfo: [NSLocalizedDescriptionKey: "Đăng nhập Google bị hủy hoặc không có kết quả."]
+                        )
+                    )
+                }
+            }
+        }
+
+        guard let idToken = signInResult.user.idToken?.tokenString else {
             throw NSError(
                 domain: "BaiVietAuth",
                 code: -3,
                 userInfo: [NSLocalizedDescriptionKey: "Google Sign-In thiếu ID token."]
             )
         }
-        let accessToken = result.user.accessToken.tokenString
+        let accessToken = signInResult.user.accessToken.tokenString
         let credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: accessToken)
         return try await Auth.auth().signIn(with: credential)
     }
@@ -70,13 +113,34 @@ public final class GoogleAuthCoordinator {
         }
     }
 
+    private static func reversedClientID(for clientID: String) -> String {
+        clientID.split(separator: ".").reversed().joined(separator: ".")
+    }
+
+    private static func registeredURLSchemes() -> Set<String> {
+        guard let urlTypes = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] else {
+            return []
+        }
+        var schemes: Set<String> = []
+        for entry in urlTypes {
+            if let list = entry["CFBundleURLSchemes"] as? [String] {
+                for s in list {
+                    schemes.insert(s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+                }
+            }
+        }
+        return schemes
+    }
+
     private func topViewController() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let root = scenes
+        let activeWindow = scenes
+            .filter { $0.activationState == .foregroundActive }
             .flatMap(\.windows)
-            .first(where: \.isKeyWindow)?
-            .rootViewController
-        return topMost(from: root)
+            .first(where: \.isKeyWindow)
+            ?? scenes.flatMap(\.windows).first(where: \.isKeyWindow)
+            ?? scenes.flatMap(\.windows).first
+        return topMost(from: activeWindow?.rootViewController)
     }
 
     private func topMost(from vc: UIViewController?) -> UIViewController? {

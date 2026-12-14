@@ -25,23 +25,76 @@ jobs:
         run: brew install xcodegen
 
       - name: Configure GoogleService-Info.plist & URL Scheme if present
+        env:
+          PLIST_B64: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_B64 }}
         run: |
-          if [ -n "${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_B64 }}" ]; then
-            echo "${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_B64 }}" | base64 --decode > ios/BaiViet/GoogleService-Info.plist
-            echo "Decoded GoogleService-Info.plist from GitHub Secret."
-          fi
+          python3 - <<'PY'
+          import base64
+          import os
+          import plistlib
+          import re
+          import sys
 
-          PLIST_FILE="ios/BaiViet/GoogleService-Info.plist"
-          INFO_PLIST="ios/BaiViet/Info.plist"
-          if [ -f "$PLIST_FILE" ]; then
-            REVERSED_ID=$(/usr/libexec/PlistBuddy -c "Print :REVERSED_CLIENT_ID" "$PLIST_FILE" 2>/dev/null || true)
-            if [ -n "$REVERSED_ID" ]; then
-              /usr/libexec/PlistBuddy -c "Set :CFBundleURLTypes:0:CFBundleURLSchemes:0 $REVERSED_ID" "$INFO_PLIST"
-              echo "Updated Info.plist Google Sign-In URL scheme: $REVERSED_ID"
-            fi
-          else
-            echo "::warning::ios/BaiViet/GoogleService-Info.plist not found. Building with offline bot mode enabled; add GoogleService-Info.plist from Firebase Console for Google Sign-In & Firestore cross-play."
+          plist_path = "ios/BaiViet/GoogleService-Info.plist"
+          info_path = "ios/BaiViet/Info.plist"
+
+          b64_raw = os.environ.get("PLIST_B64", "")
+          if b64_raw.strip():
+              cleaned = re.sub(r"\s+", "", b64_raw).strip("\"'")
+              if "," in cleaned and cleaned.lower().startswith("data:"):
+                  cleaned = cleaned.split(",", 1)[1]
+              pad = len(cleaned) % 4
+              if pad:
+                  cleaned += "=" * (4 - pad)
+              decoded = base64.b64decode(cleaned)
+              with open(plist_path, "wb") as f:
+                  f.write(decoded)
+              print("Decoded GoogleService-Info.plist from GitHub Secret.")
+
+          if not os.path.exists(plist_path):
+              print("::warning::ios/BaiViet/GoogleService-Info.plist not found. Building with offline bot mode enabled; add GoogleService-Info.plist from Firebase Console for Google Sign-In & Firestore cross-play.")
+              sys.exit(0)
+
+          with open(plist_path, "rb") as f:
+              gs = plistlib.load(f)
+
+          client_id = str(gs.get("CLIENT_ID", "")).strip()
+          reversed_id = str(gs.get("REVERSED_CLIENT_ID", "")).strip()
+
+          if client_id and not reversed_id:
+              reversed_id = ".".join(reversed(client_id.split(".")))
+              gs["REVERSED_CLIENT_ID"] = reversed_id
+              with open(plist_path, "wb") as f:
+                  plistlib.dump(gs, f)
+              print("Computed missing REVERSED_CLIENT_ID from CLIENT_ID.")
+
+          with open(info_path, "rb") as f:
+              info = plistlib.load(f)
+
+          if client_id:
+              info["GIDClientID"] = client_id
+              print("Updated Info.plist GIDClientID.")
+
+          if reversed_id:
+              url_types = info.get("CFBundleURLTypes") or [
+                  {"CFBundleTypeRole": "Editor", "CFBundleURLSchemes": []}
+              ]
+              if not isinstance(url_types, list) or len(url_types) == 0:
+                  url_types = [{"CFBundleTypeRole": "Editor", "CFBundleURLSchemes": []}]
+              url_types[0]["CFBundleTypeRole"] = url_types[0].get("CFBundleTypeRole", "Editor")
+              url_types[0]["CFBundleURLSchemes"] = [reversed_id]
+              info["CFBundleURLTypes"] = url_types
+              print(f"Updated Info.plist Google Sign-In URL scheme ending in: ...{reversed_id[-24:]}")
+          else:
+              print("::warning::GoogleService-Info.plist is missing CLIENT_ID / REVERSED_CLIENT_ID.")
+
+          with open(info_path, "wb") as f:
+              plistlib.dump(info, f)
+          PY
+          if [ -f "ios/BaiViet/GoogleService-Info.plist" ]; then
+            plutil -lint ios/BaiViet/GoogleService-Info.plist
           fi
+          plutil -lint ios/BaiViet/Info.plist
 
       - name: Generate Xcode Project with XcodeGen
         working-directory: ios

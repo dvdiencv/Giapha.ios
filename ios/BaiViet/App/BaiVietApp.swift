@@ -1,9 +1,30 @@
 import BaiVietCore
 import GoogleSignIn
 import SwiftUI
+import UIKit
+
+@MainActor
+public final class BaiVietAppDelegate: NSObject, UIApplicationDelegate {
+    public func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        GoogleAuthCoordinator.shared.configureFirebaseIfAvailable()
+        return true
+    }
+
+    public func application(
+        _ app: UIApplication,
+        open url: URL,
+        options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+    ) -> Bool {
+        GIDSignIn.sharedInstance.handle(url)
+    }
+}
 
 @main
 public struct BaiVietApp: App {
+    @UIApplicationDelegateAdaptor(BaiVietAppDelegate.self) private var appDelegate
     @StateObject private var session = AppSessionViewModel()
     @StateObject private var guestVM: OfflineGuestViewModel
 
@@ -72,6 +93,8 @@ private struct RootContentView: View {
                     .zIndex(999)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(BaiVietColors.canvas.ignoresSafeArea())
         .sheet(isPresented: $session.showBeginnerGuide) {
             BeginnerGuideSheet(strings: session.strings)
         }
